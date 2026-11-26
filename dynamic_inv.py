@@ -5,13 +5,19 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 
 def get_inventory():
-    inventory_file = os.environ.get("DYNAMIC_INVENTORY_FILE")
+    source = os.environ.get("DYNAMIC_INVENTORY_SOURCE")
+
+    if not source:
+        raise RuntimeError("DYNAMIC_INVENTORY_SOURCE is not set")
+
+    inventory_file = Path(source).read_text().strip()
 
     if not inventory_file:
-        raise RuntimeError("DYNAMIC_INVENTORY_FILE is not set")
+        raise RuntimeError(f"Inventory source file is empty: {source}")
 
     result = subprocess.run(
         [
