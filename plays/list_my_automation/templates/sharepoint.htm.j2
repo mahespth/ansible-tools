@@ -1,0 +1,184 @@
+{% set jobs = permitted_templates
+   | selectattr('type', 'equalto', 'job_template')
+   | sort(attribute='name') | list %}
+{% set workflows = permitted_templates
+   | selectattr('type', 'equalto', 'workflow_job_template')
+   | sort(attribute='name') | list %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>AAP Automation Catalogue</title>
+
+    <style>
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: #242424;
+            background: #ffffff;
+            margin: 24px;
+        }
+
+        h1 {
+            color: #242424;
+            font-size: 28px;
+        }
+
+        h2 {
+            color: #242424;
+            font-size: 22px;
+            border-bottom: 2px solid #0078d4;
+            padding-bottom: 8px;
+            margin-top: 32px;
+        }
+
+        .summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin: 24px 0;
+        }
+
+        .summary-card {
+            background: #f3f6fa;
+            border-left: 4px solid #0078d4;
+            padding: 16px;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .summary-count {
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .template-card {
+            border: 1px solid #e1e1e1;
+            border-radius: 6px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .template-name {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .description {
+            color: #505050;
+            margin: 8px 0;
+            white-space: pre-wrap;
+        }
+
+        a {
+            color: #005a9e;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .metadata {
+            color: #616161;
+            font-size: 12px;
+        }
+
+        .footer {
+            margin-top: 32px;
+            border-top: 1px solid #e1e1e1;
+            padding-top: 16px;
+            color: #616161;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>My AAP Automation Catalogue</h1>
+
+    <p>
+        Available automation for
+        <strong>{{ calling_user.json.username | e }}</strong>
+    </p>
+
+    <div class="summary">
+
+        <div class="summary-card">
+            Job Templates
+            <div class="summary-count">{{ jobs | length }}</div>
+        </div>
+
+        <div class="summary-card">
+            Workflows
+            <div class="summary-count">{{ workflows | length }}</div>
+        </div>
+
+        <div class="summary-card">
+            Total Available
+            <div class="summary-count">
+                {{ permitted_templates | length }}
+            </div>
+        </div>
+
+    </div>
+
+    {% for section in [
+        {'title': 'Job Templates', 'templates': jobs},
+        {'title': 'Workflow Templates', 'templates': workflows}
+    ] %}
+
+    <h2>{{ section.title }}</h2>
+
+    {% for template in section.templates %}
+
+    <div class="template-card">
+
+        <div class="template-name">
+            <a href="{{ aap_url | e }}/execution/templates/{{ template.type | replace('_', '-') }}/{{ template.id }}/details"
+               target="_blank"
+               rel="noopener noreferrer">
+                {{ template.name | e }}
+            </a>
+        </div>
+
+        <p class="description">{{ template.description | default('No description provided', true) | e }}</p>
+
+        <p class="metadata">
+            Template ID: {{ template.id }}
+        </p>
+
+        <a href="{{ aap_url | e }}/execution/templates/{{ template.type | replace('_', '-') }}/{{ template.id }}/details"
+           target="_blank"
+           rel="noopener noreferrer">
+            Open in Automation Platform
+        </a>
+
+    </div>
+
+    {% else %}
+
+    <p>No available templates in this category.</p>
+
+    {% endfor %}
+    {% endfor %}
+
+    <div class="footer">
+        <p>
+            Generated: {{ now(utc=true, fmt='%Y-%m-%d %H:%M UTC') }}
+        </p>
+        <p>
+            Automation Platform: {{ aap_url | e }}
+        </p>
+        <p>
+            This catalogue reflects the user's permissions
+            at the time of generation.
+            Authentication and execution permissions are
+            enforced by Ansible Automation Platform.
+        </p>
+    </div>
+
+</body>
+</html>
