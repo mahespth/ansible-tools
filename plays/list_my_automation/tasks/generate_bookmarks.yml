@@ -24,7 +24,33 @@
           {{ bookmarks_tmp.path }}/{{ bookmarks_filename }}
         mode: '0600'
       no_log: true
+      
+    - name: Generate SharePoint automation catalogue
+      ansible.builtin.template:
+        src: sharepoint.html.j2
+        dest: >-
+          {{ bookmarks_tmp.path }}/{{ sharepoint_filename }}
+        mode: '0600'
+      when: sharepoint_catalogue_enabled | bool
+      no_log: true
 
+    - name: Initialise delivery attachments
+      ansible.builtin.set_fact:
+        delivery_attachments:
+          - "{{ bookmarks_tmp.path }}/{{ bookmarks_filename }}"
+
+    - name: Include SharePoint catalogue in delivery
+      ansible.builtin.set_fact:
+        delivery_attachments: >-
+          {{
+            delivery_attachments +
+            [
+              bookmarks_tmp.path + '/' +
+              sharepoint_filename
+            ]
+          }}
+      when: sharepoint_catalogue_enabled | bool
+      
     # -------------------------------------------------------
     # Email delivery
     # -------------------------------------------------------
@@ -84,8 +110,9 @@
 
           Regards,
           Automation Platform
-        attach:
-          - "{{ bookmarks_tmp.path }}/{{ bookmarks_filename }}"
+        # attach:
+        #   - "{{ bookmarks_tmp.path }}/{{ bookmarks_filename }}"
+        attach: "{{ delivery_attachments }}"
       when: bookmarks_email_enabled | bool
       no_log: true
 
@@ -103,16 +130,15 @@
       when: bookmarks_upload_enabled | bool
       no_log: true
 
-    - name: Upload personalised bookmarks
+    - name: Upload personalised automation files
       ansible.builtin.uri:
         url: >-
-          {{ bookmarks_upload_url | regex_replace('/+$', '') }}/{{ calling_user_id }}/{{ bookmarks_filename }}
+          {{ bookmarks_upload_url | regex_replace('/+$', '') }}/{{ calling_user_id }}/{{ item | basename }}
         method: PUT
         headers:
           Authorization: "Bearer {{ bookmarks_upload_token }}"
           Content-Type: "text/html; charset=UTF-8"
-        src: >-
-          {{ bookmarks_tmp.path }}/{{ bookmarks_filename }}
+        src: "{{ item }}"
         remote_src: true
         validate_certs: true
         follow_redirects: none
@@ -120,8 +146,8 @@
           - 200
           - 201
           - 204
+      loop: "{{ delivery_attachments }}"
       when: bookmarks_upload_enabled | bool
-      register: bookmarks_upload_result
       no_log: true
 
     # -------------------------------------------------------
