@@ -1,0 +1,160 @@
+---
+
+- name: Validate bookmark delivery configuration
+  ansible.builtin.assert:
+    that:
+      - >-
+        (bookmarks_email_enabled | bool) or
+        (bookmarks_upload_enabled | bool)
+    fail_msg: No bookmark delivery method enabled.
+
+- name: Create temporary bookmark directory
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: aap-bookmarks-
+  register: bookmarks_tmp
+
+- name: Generate and deliver bookmarks
+  block:
+
+    - name: Generate personalised bookmark file
+      ansible.builtin.template:
+        src: bookmarks.html.j2
+        dest: >-
+          {{ bookmarks_tmp.path }}/{{ bookmarks_filename }}
+        mode: '0600'
+      no_log: true
+
+    # -------------------------------------------------------
+    # Email delivery
+    # -------------------------------------------------------
+
+    - name: Validate calling user's email address
+      ansible.builtin.assert:
+        that:
+          - calling_user.json.email | default('') | length > 0
+        fail_msg: >-
+          The calling user does not have an email
+          address configured in AAP.
+      when: bookmarks_email_enabled | bool
+
+    - name: Email personalised bookmarks
+      community.general.mail:
+        host: "{{ smtp_host }}"
+        port: "{{ smtp_port }}"
+        secure: "{{ smtp_secure }}"
+        username: "{{ smtp_username | default(omit, true) }}"
+        password: "{{ smtp_password | default(omit, true) }}"
+        sender: "{{ smtp_from }}"
+        to:
+          - "{{ calling_user.json.email }}"
+        subject: "Your AAP automation bookmarks"
+        subtype: plain
+        charset: UTF-8
+        body: |
+          Hello {{ calling_user.json.first_name | default(calling_user.json.username, true) }},
+
+          Attached is your personalised AAP bookmarks file.
+
+          This file contains the automation templates that
+          you currently have permission to execute.
+
+          Job templates: {{
+            permitted_templates |
+            selectattr('type', 'equalto', 'job_template') |
+            list | length
+          }}
+
+          Workflow templates: {{
+            permitted_templates |
+            selectattr('type', 'equalto', 'workflow_job_template') |
+            list | length
+          }}
+
+          Total templates: {{ permitted_templates | length }}
+
+          You can import the attached HTML file into:
+
+          - Google Chrome
+          - Microsoft Edge
+          - Mozilla Firefox
+
+          You will need to authenticate with AAP when
+          accessing the bookmarked automation.
+
+          Regards,
+          Automation Platform
+        attach:
+          - "{{ bookmarks_tmp.path }}/{{ bookmarks_filename }}"
+      when: bookmarks_email_enabled | bool
+      no_log: true
+
+    # -------------------------------------------------------
+    # HTTP upload delivery
+    # -------------------------------------------------------
+
+    - name: Validate upload configuration
+      ansible.builtin.assert:
+        that:
+          - bookmarks_upload_url | length > 0
+          - bookmarks_upload_url is match('^https://')
+          - bookmarks_upload_token | length > 0
+        fail_msg: Bookmark upload configuration is missing.
+      when: bookmarks_upload_enabled | bool
+      no_log: true
+
+    - name: Upload personalised bookmarks
+      ansible.builtin.uri:
+        url: >-
+          {{ bookmarks_upload_url | regex_replace('/+$', '') }}/{{ calling_user_id }}/{{ bookmarks_filename }}
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ bookmarks_upload_token }}"
+          Content-Type: "text/html; charset=UTF-8"
+        src: >-
+          {{ bookmarks_tmp.path }}/{{ bookmarks_filename }}
+        remote_src: true
+        validate_certs: true
+        follow_redirects: none
+        status_code:
+          - 200
+          - 201
+          - 204
+      when: bookmarks_upload_enabled | bool
+      register: bookmarks_upload_result
+      no_log: true
+
+    # -------------------------------------------------------
+    # Publish delivery results
+    # -------------------------------------------------------
+
+    - name: Publish bookmark generation results
+      ansible.builtin.set_stats:
+        data:
+          bookmarks_generated: true
+          bookmarks_filename: "{{ bookmarks_filename }}"
+          bookmarks_template_count: "{{ permitted_templates | length }}"
+          bookmarks_emailed: "{{ bookmarks_email_enabled | bool }}"
+          bookmarks_uploaded: "{{ bookmarks_upload_enabled | bool }}"
+        per_host: false
+
+    - name: Display bookmark generation summary
+      ansible.builtin.debug:
+        msg:
+          - "User: {{ calling_user.json.username }}"
+          - "Bookmarks: {{ bookmarks_filename }}"
+          - "Total templates: {{ permitted_templates | length }}"
+          - "Emailed: {{ bookmarks_email_enabled | bool }}"
+          - "Uploaded: {{ bookmarks_upload_enabled | bool }}"
+
+  always:
+
+    # -------------------------------------------------------
+    # Clean up temporary files
+    # -------------------------------------------------------
+
+    - name: Remove temporary bookmark directory
+      ansible.builtin.file:
+        path: "{{ bookmarks_tmp.path }}"
+        state: absent
+      no_log: true
