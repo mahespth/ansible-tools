@@ -50,7 +50,13 @@
     bookmarks_upload_token: >-
       {{ lookup('env', 'BOOKMARKS_UPLOAD_TOKEN') }}
       
+    # SharePoint catalogue configuration
 
+    sharepoint_catalogue_enabled: true
+
+    sharepoint_filename: >-
+      aap-catalogue-{{ calling_user_id }}.html
+      
   tasks:
 
     # ---------------------------------------------------------
