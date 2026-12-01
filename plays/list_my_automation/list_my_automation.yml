@@ -24,6 +24,33 @@
       job_template: job_templates
       workflow_job_template: workflow_job_templates
 
+          # Bookmark delivery configuration
+          
+    bookmarks_email_enabled: true
+    bookmarks_upload_enabled: false
+
+    bookmarks_filename: >-
+      aap-bookmarks-{{ calling_user_id }}.html
+
+    # SMTP configuration
+
+    smtp_host: smtp.example.com
+    smtp_port: 587
+    smtp_secure: starttls
+    smtp_from: automation@example.com
+
+    smtp_username: "{{ lookup('env', 'SMTP_USERNAME') }}"
+    smtp_password: "{{ lookup('env', 'SMTP_PASSWORD') }}"
+
+    # HTTP upload configuration
+
+    bookmarks_upload_url: >-
+      {{ lookup('env', 'BOOKMARKS_UPLOAD_URL') }}
+
+    bookmarks_upload_token: >-
+      {{ lookup('env', 'BOOKMARKS_UPLOAD_TOKEN') }}
+      
+
   tasks:
 
     # ---------------------------------------------------------
