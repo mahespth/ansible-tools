@@ -1,22 +1,34 @@
 ---
-
 - name: List my available AAP automation
   hosts: localhost
   connection: local
   gather_facts: false
 
   vars:
-    aap_url: "{{ lookup('env', 'AAP_URL') | regex_replace('/+$', '') }}"
+    aap_url: >-
+      {{ lookup('env', 'AAP_URL') | regex_replace('/+$', '') }}
     aap_token: "{{ lookup('env', 'AAP_TOKEN') }}"
     aap_api: "{{ aap_url }}/api/controller/v2"
-
-    calling_user_id: "{{ awx_user_id }}"
+    page_size: 200
+    calling_user_id: "{{ awx_user_id | int }}"
 
     api_headers:
       Authorization: "Bearer {{ aap_token }}"
       Accept: application/json
 
+    template_endpoints:
+      - job_templates
+      - workflow_job_templates
+
+    template_type_mapping:
+      job_template: job_templates
+      workflow_job_template: workflow_job_templates
+
   tasks:
+
+    # ---------------------------------------------------------
+    # Validate configuration
+    # ---------------------------------------------------------
 
     - name: Validate required information
       ansible.builtin.assert:
@@ -24,126 +36,167 @@
           - awx_user_id is defined
           - aap_url | length > 0
           - aap_token | length > 0
+          - page_size | int > 0
+        fail_msg: Required AAP configuration is missing.
       no_log: true
+
+    # ---------------------------------------------------------
+    # Identify calling user
+    # ---------------------------------------------------------
 
     - name: Get calling user information
       ansible.builtin.uri:
         url: "{{ aap_api }}/users/{{ calling_user_id }}/"
         headers: "{{ api_headers }}"
+        method: GET
         validate_certs: true
         follow_redirects: none
         return_content: true
+        status_code: 200
       register: calling_user
       no_log: true
 
-    - name: Get template counts
-      ansible.builtin.uri:
-        url: "{{ aap_api }}/{{ item }}/?page_size=1"
-        headers: "{{ api_headers }}"
-        validate_certs: true
-        follow_redirects: none
-      loop:
-        - job_templates
-        - workflow_job_templates
-      register: template_counts
-      no_log: true
+    # ---------------------------------------------------------
+    # Initialise variables
+    # ---------------------------------------------------------
 
     - name: Initialise template lists
       ansible.builtin.set_fact:
         template_pages: []
         all_templates: []
         permitted_templates: []
+        expected_template_count: 0
+
+    # ---------------------------------------------------------
+    # Retrieve template counts
+    # ---------------------------------------------------------
+
+    - name: Get job and workflow template counts
+      ansible.builtin.uri:
+        url: >-
+          {{ aap_api }}/{{ item }}/?page=1&page_size=1
+        headers: "{{ api_headers }}"
+        method: GET
+        validate_certs: true
+        follow_redirects: none
+        return_content: true
+        status_code: 200
+      loop: "{{ template_endpoints }}"
+      register: template_counts
+      no_log: true
+
+    - name: Calculate expected template count
+      ansible.builtin.set_fact:
+        expected_template_count: >-
+          {{
+            template_counts.results |
+            map(attribute='json.count') |
+            map('int') |
+            sum
+          }}
+      no_log: true
+
+    # ---------------------------------------------------------
+    # Calculate pagination
+    # ---------------------------------------------------------
 
     - name: Build pagination requests
       ansible.builtin.set_fact:
         template_pages: >-
           {{
             template_pages +
-            [
-              {
-                'endpoint': item.0.item,
-                'page': item.1
-              }
-            ]
+            (
+              [item.item] |
+              product(
+                range(
+                  1,
+                  (
+                    (
+                      (item.json.count | int) +
+                      (page_size | int) - 1
+                    ) // (page_size | int)
+                  ) + 1
+                ) | list
+              ) | list
+            )
           }}
-      loop: >-
-        {{
-          template_counts.results |
-          subelements('pages')
-        }}
-      vars:
-        unused: ""
-      when: false
+      loop: "{{ template_counts.results }}"
+      no_log: true
 
-    - name: Build job template pagination
-      ansible.builtin.set_fact:
-        template_pages: >-
-          {{
-            template_pages +
-            [{'endpoint': 'job_templates', 'page': item}]
-          }}
-      loop: >-
-        {{
-          range(
-            1,
-            ((template_counts.results[0].json.count | int + 199)
-            // 200) + 1
-          ) | list
-        }}
+    # ---------------------------------------------------------
+    # Retrieve all pages
+    # ---------------------------------------------------------
 
-    - name: Build workflow template pagination
-      ansible.builtin.set_fact:
-        template_pages: >-
-          {{
-            template_pages +
-            [{'endpoint': 'workflow_job_templates', 'page': item}]
-          }}
-      loop: >-
-        {{
-          range(
-            1,
-            ((template_counts.results[1].json.count | int + 199)
-            // 200) + 1
-          ) | list
-        }}
-
-    - name: Retrieve all templates
+    - name: Retrieve all job and workflow template pages
       ansible.builtin.uri:
         url: >-
-          {{ aap_api }}/{{ item.endpoint }}/?page_size=200&page={{ item.page }}
+          {{ aap_api }}/{{ item.0 }}/?page={{ item.1 }}&page_size={{ page_size }}&order_by=id
         headers: "{{ api_headers }}"
+        method: GET
         validate_certs: true
         follow_redirects: none
+        return_content: true
+        status_code: 200
       loop: "{{ template_pages }}"
+      loop_control:
+        label: "{{ item.0 }} - page {{ item.1 }}"
       register: template_results
       no_log: true
 
     - name: Combine template results
       ansible.builtin.set_fact:
-        all_templates: "{{ all_templates + item.json.results }}"
-      loop: "{{ template_results.results }}"
+        all_templates: >-
+          {{
+            template_results.results |
+            map(attribute='json.results') |
+            flatten
+          }}
       no_log: true
+
+    - name: Validate all templates were retrieved
+      ansible.builtin.assert:
+        that:
+          - >-
+            (all_templates | length) ==
+            (expected_template_count | int)
+        fail_msg: >-
+          Template count mismatch.
+          Pagination may be incomplete or templates
+          may have changed during retrieval.
+        quiet: true
+      no_log: true
+
+    # ---------------------------------------------------------
+    # Check calling user's access
+    # ---------------------------------------------------------
 
     - name: Check calling user's access to each template
       ansible.builtin.uri:
         url: >-
-          {{ aap_api }}/{{
-            'job_templates'
-            if item.type == 'job_template'
-            else 'workflow_job_templates'
-          }}/{{ item.id }}/access_list/?id={{ calling_user_id }}
+          {{ aap_api }}/{{ template_type_mapping[item.type] }}/{{ item.id }}/access_list/?id={{ calling_user_id }}&page=1&page_size={{ page_size }}
         headers: "{{ api_headers }}"
+        method: GET
         validate_certs: true
         follow_redirects: none
+        return_content: true
+        status_code: 200
       loop: "{{ all_templates }}"
+      loop_control:
+        label: "{{ item.id }}"
       register: access_results
-      when: not calling_user.json.is_superuser
+      when:
+        - not (calling_user.json.is_superuser | bool)
       no_log: true
 
-    - name: Collect templates with execute permission
+    # ---------------------------------------------------------
+    # Filter templates by effective Execute permission
+    # ---------------------------------------------------------
+
+    - name: Collect templates with Execute permission
       ansible.builtin.set_fact:
         permitted_templates: >-
           {{ permitted_templates + [item.item] }}
+
       vars:
         user_access: >-
           {{
@@ -151,54 +204,90 @@
             selectattr('id', 'equalto', calling_user_id | int) |
             list
           }}
+
         direct_access: >-
           {{
             user_access |
             map(attribute='summary_fields.direct_access') |
-            list | flatten
+            list |
+            flatten
           }}
+
         indirect_access: >-
           {{
             user_access |
             map(attribute='summary_fields.indirect_access') |
-            list | flatten
+            list |
+            flatten
           }}
+
         effective_roles: >-
           {{
             (direct_access + indirect_access) |
             map(attribute='descendant_roles') |
-            list | flatten | unique
+            list |
+            flatten |
+            unique |
+            list
           }}
-      loop: "{{ access_results.results }}"
+
+      loop: "{{ access_results.results | default([]) }}"
+
       when:
-        - not calling_user.json.is_superuser
+        - not (calling_user.json.is_superuser | bool)
         - not (item.skipped | default(false))
         - "'execute_role' in effective_roles"
+
       no_log: true
+
+    # ---------------------------------------------------------
+    # System administrators can execute all templates
+    # ---------------------------------------------------------
 
     - name: Include all templates for system administrators
       ansible.builtin.set_fact:
         permitted_templates: "{{ all_templates }}"
-      when: calling_user.json.is_superuser
+      when:
+        - calling_user.json.is_superuser | bool
       no_log: true
+
+    # ---------------------------------------------------------
+    # Generate personalised automation list
+    # ---------------------------------------------------------
 
     - name: Generate personalised automation list
       ansible.builtin.set_fact:
         automation_list: |
-          {% for template in permitted_templates | sort(attribute='name') %}
-          {{ template.name }}
-          {{ template.description | default('No description', true) }}
-          {{ aap_url }}/execution/templates/{{ template.type | replace('_', '-') }}/{{ template.id }}/details
+          Available automation for {{ calling_user.json.username }}
+          Total templates: {{ permitted_templates | length }}
 
+          {% for template in permitted_templates | sort(attribute='name') %}
+          ------------------------------------------------------------
+          Name: {{ template.name }}
+          Type: {{ template.type | replace('_', ' ') | title }}
+          Description: {{ template.description | default('No description', true) }}
+          URL: {{ aap_url }}/execution/templates/{{ template.type | replace('_', '-') }}/{{ template.id }}/details
+
+          {% else %}
+          No executable automation templates found.
           {% endfor %}
 
-    - name: Display my available automation
+    # ---------------------------------------------------------
+    # Display results
+    # ---------------------------------------------------------
+
+    - name: Display available automation
       ansible.builtin.debug:
         msg: "{{ automation_list.splitlines() }}"
+
+    # ---------------------------------------------------------
+    # Publish results as job artifacts
+    # ---------------------------------------------------------
 
     - name: Publish automation list as job artifact
       ansible.builtin.set_stats:
         data:
           available_automation: "{{ automation_list }}"
           available_template_count: "{{ permitted_templates | length }}"
+          available_automation_user: "{{ calling_user.json.username }}"
         per_host: false
