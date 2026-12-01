@@ -312,9 +312,24 @@
     # ---------------------------------------------------------
 
     - name: Publish automation list as job artifact
+      when: >
+        not bookmarks_email_enabled | default(false) | bool and
+        not bookmarks_upload_enabled | default(false) bool
       ansible.builtin.set_stats:
         data:
           available_automation: "{{ automation_list }}"
           available_template_count: "{{ permitted_templates | length }}"
           available_automation_user: "{{ calling_user.json.username }}"
         per_host: false
+
+            # ---------------------------------------------------------
+    # Generate and deliver personalised bookmarks
+    # ---------------------------------------------------------
+
+    - name: Generate browser-compatible bookmarks
+      ansible.builtin.include_tasks:
+        file: tasks/generate_bookmarks.yml
+      when:
+        - >-
+          (bookmarks_email_enabled | bool) or
+          (bookmarks_upload_enabled | bool)
