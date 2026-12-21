@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHEL 9 | Patch report</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172c40;font:14px/1.5 Arial,Helvetica,sans-serif}
+.report{max-width:1500px;margin:24px auto;padding:0 22px}.banner{background:#142c46;color:#fff;padding:26px 30px;border-radius:8px 8px 0 0}
+h1{font-size:29px;margin:0 0 5px}h2{font-size:20px;margin:24px 0 8px}p{margin:8px 0}.muted{color:#52677c;font-size:12px}
+.banner .muted{color:#cfdfed}.content{background:white;padding:24px 30px;border:1px solid #d5dfe8}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0 22px}
+th{text-align:left;background:#e6edf5;color:#173653;padding:9px;border:1px solid #d4dfeb}td{padding:8px 9px;border:1px solid #dce4eb;vertical-align:top;overflow-wrap:anywhere}
+tbody tr:nth-child(even){background:#f6f8fa}.metrics td{width:25%;background:#f1f5f9;border:1px solid #d4dfeb;padding:15px}.metric{display:block;font-size:27px;font-weight:bold;color:#142c46}
+.good{color:#125b39;background:#e3f3e9;font-weight:bold}.warn{color:#873c00;background:#fff0d9;font-weight:bold}.neutral{color:#67798a;background:#f3f5f7}
+.center{text-align:center}.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.nowrap{white-space:nowrap}
+.alert{border-left:4px solid #b96a09;background:#fff3e2;padding:12px 15px;margin:12px 0}.ok{border-left:4px solid #287d51;background:#e9f5ee;padding:12px 15px;margin:12px 0}
+small{font-size:11px}.compact{font-size:12px}.scroll{overflow-x:auto}.legend{font-size:12px;color:#52677c}
+.bar{background:#dbe4ed;height:7px;min-width:74px;margin-top:5px;border-radius:4px}.fill{background:#2b8062;height:7px;border-radius:4px}
+a{color:#235f93}.badge{font-size:11px;font-weight:bold}.footer{margin-top:18px;border-top:1px solid #dce4eb;padding-top:12px}
+@media print{body{background:white}.report{margin:0;padding:0}.content{padding:12px}.banner{border-radius:0}tr{break-inside:avoid}thead{display:table-header-group}}
+</style>
+</head>
+<body>
+
+<div class="report">
+<header class="banner">
+  <h1>RHEL 9 Patching Report</h1>
+  <div>Inventory: <strong>production — synthetic example</strong></div>
+  <div class="muted">Generated 2026-12-21 12:00:00 UTC (synthetic example) · DNF transaction history (UTC)<br>Window: 2026-12-20T12:00:00+00:00 to 2026-12-21T12:00:00+00:00 (end exclusive)</div>
+</header>
+<main class="content">
+<table class="metrics" aria-label="Report summary"><tr>
+  <td><span class="metric">7</span>Selected hosts</td>
+  <td><span class="metric">6/7</span>Hosts completely collected</td>
+  <td><span class="metric">8/8</span>Successful transactions</td>
+  <td><span class="metric">27</span>Recorded package actions</td>
+</tr></table>
+
+<div class="alert"><strong>1 host(s) require review.</strong>
+  rhel-prod-06.example.com. See host summary; these hosts cannot be treated as unpatched.</div>
+
+
+<p><strong>5</strong> hosts with transactions · <strong>1</strong> hosts with no recorded activity · <strong>7</strong> unique package/architecture pairs.</p>
+<p class="muted">Scope: transactions starting within the UTC window. This is an activity report, not a vulnerability or current package compliance assessment.</p>
+<h2 id="packages">Package distribution</h2>
+<p class="muted">Grouped by exact version, architecture and action. Most widely recorded changes first. Events count repeated actions across transactions; coverage counts each host once. Coverage is against all selected hosts; an unknown result is never interpreted as no change.</p>
+
+<div class="scroll"><table>
+<thead><tr><th>Package</th><th>Version / release</th><th>Arch</th><th>Action</th><th>Coverage</th><th>Events</th><th>Hosts with recorded action</th></tr></thead>
+<tbody>
+
+<tr>
+<td><strong>glibc</strong></td><td>2.34-125.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">5/7 (71%)<div class="bar"><div class="fill" style="width:71%"></div></div></td>
+<td class="num">5</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com, rhel-prod-03.example.com, rhel-prod-04.example.com, rhel-prod-05.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>kernel</strong></td><td>5.14.0-503.23.1.el9</td><td>x86_64</td><td>Install</td>
+<td class="num">5/7 (71%)<div class="bar"><div class="fill" style="width:71%"></div></div></td>
+<td class="num">5</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com, rhel-prod-03.example.com, rhel-prod-04.example.com, rhel-prod-05.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>openssl</strong></td><td>1:3.2.2-6.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">5/7 (71%)<div class="bar"><div class="fill" style="width:71%"></div></div></td>
+<td class="num">5</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com, rhel-prod-03.example.com, rhel-prod-04.example.com, rhel-prod-05.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>systemd</strong></td><td>252-46.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">5/7 (71%)<div class="bar"><div class="fill" style="width:71%"></div></div></td>
+<td class="num">5</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com, rhel-prod-03.example.com, rhel-prod-04.example.com, rhel-prod-05.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>curl</strong></td><td>7.76.1-31.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">4/7 (57%)<div class="bar"><div class="fill" style="width:57%"></div></div></td>
+<td class="num">4</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com, rhel-prod-03.example.com, rhel-prod-04.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>httpd</strong></td><td>2.4.62-1.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">2/7 (29%)<div class="bar"><div class="fill" style="width:29%"></div></div></td>
+<td class="num">2</td>
+<td>rhel-prod-01.example.com, rhel-prod-02.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+<tr>
+<td><strong>postgresql</strong></td><td>13.18-1.el9</td><td>x86_64</td><td>Upgrade</td>
+<td class="num">1/7 (14%)<div class="bar"><div class="fill" style="width:14%"></div></div></td>
+<td class="num">1</td>
+<td>rhel-prod-03.example.com
+<div class="muted">Unknown: rhel-prod-06.example.com</div></td>
+</tr>
+
+</tbody></table></div>
+
+
+
+<h2 id="matrix">Package / host matrix</h2>
+<p class="legend"><span class="good">✓ Recorded</span> &nbsp; <span class="neutral">— No matching action</span> &nbsp; <span class="warn">? Unknown</span>. Host aliases keep the matrix narrow; see host summary for full names.</p>
+<div class="scroll"><table class="compact">
+<thead><tr><th>Package</th><th>Version / release</th><th>Arch</th><th>Action</th><th class="center" title="rhel-prod-01.example.com">H01</th><th class="center" title="rhel-prod-02.example.com">H02</th><th class="center" title="rhel-prod-03.example.com">H03</th><th class="center" title="rhel-prod-04.example.com">H04</th><th class="center" title="rhel-prod-05.example.com">H05</th><th class="center" title="rhel-prod-06.example.com">H06</th><th class="center" title="rhel-prod-07.example.com">H07</th><th>Total</th></tr></thead>
+<tbody>
+<tr><td><strong>glibc</strong></td><td>2.34-125.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">5</td></tr>
+<tr><td><strong>kernel</strong></td><td>5.14.0-503.23.1.el9</td><td>x86_64</td><td>Install</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">5</td></tr>
+<tr><td><strong>openssl</strong></td><td>1:3.2.2-6.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">5</td></tr>
+<tr><td><strong>systemd</strong></td><td>252-46.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">5</td></tr>
+<tr><td><strong>curl</strong></td><td>7.76.1-31.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center neutral">—</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">4</td></tr>
+<tr><td><strong>httpd</strong></td><td>2.4.62-1.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center good">✓</td>
+
+<td class="center good">✓</td>
+
+<td class="center neutral">—</td>
+
+<td class="center neutral">—</td>
+
+<td class="center neutral">—</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">2</td></tr>
+<tr><td><strong>postgresql</strong></td><td>13.18-1.el9</td><td>x86_64</td><td>Upgrade</td>
+
+<td class="center neutral">—</td>
+
+<td class="center neutral">—</td>
+
+<td class="center good">✓</td>
+
+<td class="center neutral">—</td>
+
+<td class="center neutral">—</td>
+
+<td class="center warn">?</td>
+
+<td class="center neutral">—</td>
+
+<td class="num">1</td></tr>
+</tbody></table></div>
+
+
+<h2 id="hosts">Host summary</h2>
+<div class="scroll"><table>
+<thead><tr><th>Ref</th><th>Inventory hostname</th><th>Transaction IDs</th><th>Successful / total</th><th>Actions</th><th>Status / detail</th></tr></thead>
+<tbody>
+
+<tr><td class="nowrap">H01</td><td><strong>rhel-prod-01.example.com</strong></td>
+<td>142, 143</td><td class="num">2/2</td><td class="num">6</td>
+<td class="good">Success</td></tr>
+
+<tr><td class="nowrap">H02</td><td><strong>rhel-prod-02.example.com</strong></td>
+<td>144, 145</td><td class="num">2/2</td><td class="num">6</td>
+<td class="good">Success</td></tr>
+
+<tr><td class="nowrap">H03</td><td><strong>rhel-prod-03.example.com</strong></td>
+<td>146, 147</td><td class="num">2/2</td><td class="num">6</td>
+<td class="good">Success</td></tr>
+
+<tr><td class="nowrap">H04</td><td><strong>rhel-prod-04.example.com</strong></td>
+<td>148</td><td class="num">1/1</td><td class="num">5</td>
+<td class="good">Success</td></tr>
+
+<tr><td class="nowrap">H05</td><td><strong>rhel-prod-05.example.com</strong></td>
+<td>150</td><td class="num">1/1</td><td class="num">4</td>
+<td class="good">Success</td></tr>
+
+<tr><td class="nowrap">H06</td><td><strong>rhel-prod-06.example.com</strong></td>
+<td></td><td class="num">0/0</td><td class="num">0</td>
+<td class="warn">Unreachable<div><small>Unreachable: Example: SSH unavailable</small></div></td></tr>
+
+<tr><td class="nowrap">H07</td><td><strong>rhel-prod-07.example.com</strong></td>
+<td></td><td class="num">0/0</td><td class="num">0</td>
+<td class="neutral">No activity</td></tr>
+
+</tbody></table></div>
+
+
+<h2 id="transactions">Transaction details</h2>
+<p class="muted">One row per transaction. Failed transactions are flagged; their package changes are not counted as confirmed.</p>
+<div class="scroll"><table>
+<thead><tr><th>Hostname</th><th>ID</th><th>Begin time (UTC)</th><th>Command recorded</th><th>Actions</th><th>Status / detail</th></tr></thead>
+<tbody>
+
+<tr><td>rhel-prod-01.example.com</td><td>142</td><td>Mon Dec 21 09:00:00 2026</td><td>update -y</td><td class="num">5</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-01.example.com</td><td>143</td><td>Mon Dec 21 10:30:00 2026</td><td>update httpd</td><td class="num">1</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-02.example.com</td><td>144</td><td>Mon Dec 21 09:00:00 2026</td><td>update -y</td><td class="num">5</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-02.example.com</td><td>145</td><td>Mon Dec 21 10:30:00 2026</td><td>update httpd</td><td class="num">1</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-03.example.com</td><td>146</td><td>Mon Dec 21 09:00:00 2026</td><td>update -y</td><td class="num">5</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-03.example.com</td><td>147</td><td>Mon Dec 21 10:30:00 2026</td><td>update postgresql</td><td class="num">1</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-04.example.com</td><td>148</td><td>Mon Dec 21 09:00:00 2026</td><td>update -y</td><td class="num">5</td>
+<td class="good">Success</td></tr>
+
+<tr><td>rhel-prod-05.example.com</td><td>150</td><td>Mon Dec 21 09:00:00 2026</td><td>update -y</td><td class="num">4</td>
+<td class="good">Success</td></tr>
+
+</tbody></table></div>
+
+<p class="footer muted">Source: local DNF 4 history. Installs include newly installed kernel versions; old sides of upgrades/downgrades/reinstalls are excluded from action counts. History records actions at the time of the transaction and does not establish current installed state or reboot status.</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,105 @@
+---
+- name: Report RHEL 9 DNF transactions in a maintenance window
+  hosts: "{{ target_group | default('rhel9') }}"
+  gather_facts: false
+  strategy: linear
+  # No serial/free: render only after all selected hosts have reported.
+  vars:
+    report_dir: "{{ playbook_dir }}/reports"
+    report_filename: patch_report.html
+    report_window_hours: 24
+    report_window_start: ""
+    report_window_end: ""
+    matrix_max_hosts: 15
+    send_report_email: false
+    fail_on_incomplete: false
+
+  tasks:
+    - name: Freeze one UTC reporting window on the controller for every host
+      ansible.builtin.set_fact:
+        patch_window: >-
+          {{ report_window_hours | make_patch_window(report_window_start, report_window_end) }}
+      run_once: true
+
+    - name: Discover all recorded DNF transactions
+      ansible.builtin.command:
+        argv:
+          - dnf
+          - --cacheonly
+          - --noplugins
+          - --quiet
+          - --color=never
+          - history
+          - list
+      environment:
+        LC_ALL: C
+        TZ: UTC
+      become: true
+      register: patch_history_list
+      changed_when: false
+      check_mode: false
+      ignore_errors: true
+      ignore_unreachable: true
+
+    - name: Select candidate transaction IDs using UTC list timestamps
+      ansible.builtin.set_fact:
+        patch_history_plan: "{{ (patch_history_list | default({})) | select_patch_transactions(patch_window) }}"
+
+    - name: Read candidate transaction details in one batch (individual IDs, not merged range)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['dnf', '--cacheonly', '--noplugins', '--quiet', '--color=never',
+              'history', 'info'] + patch_history_plan.ids }}
+      environment:
+        LC_ALL: C
+        TZ: UTC
+      become: true
+      register: patch_history_details
+      changed_when: false
+      check_mode: false
+      ignore_errors: true
+      ignore_unreachable: true
+      when: patch_history_plan.ids | length > 0
+
+    - name: Aggregate, render and optionally email report
+      run_once: true
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      block:
+        - name: Aggregate selected hosts (including failed or unreachable hosts)
+          ansible.builtin.set_fact:
+            patch_report: >-
+              {{ ansible_play_hosts_all | build_patch_report(hostvars, patch_window) }}
+
+        - name: Create local report directory
+          ansible.builtin.file:
+            path: "{{ report_dir }}"
+            state: directory
+            mode: "0750"
+
+        - name: Write self-contained HTML report
+          ansible.builtin.template:
+            src: patch_report.html.j2
+            dest: "{{ report_dir }}/{{ report_filename }}"
+            mode: "0640"
+
+        - name: Display location and result
+          ansible.builtin.debug:
+            msg: >-
+              {{ report_dir }}/{{ report_filename }} —
+              {{ patch_report.complete_hosts }}/{{ patch_report.total_hosts }}
+              hosts completely collected; {{ patch_report.total_transactions }}
+              transactions; {{ patch_report.total_changes }} recorded package actions.
+
+        - name: Load optional SMTP delivery tasks
+          ansible.builtin.include_tasks: tasks/email.yml
+          when: send_report_email | bool and not ansible_check_mode
+
+        - name: Optionally fail job if report is incomplete
+          ansible.builtin.assert:
+            that: patch_report.complete_hosts == patch_report.total_hosts
+            fail_msg: "Incomplete report; see generated HTML for host-level details."
+          when: fail_on_incomplete | bool

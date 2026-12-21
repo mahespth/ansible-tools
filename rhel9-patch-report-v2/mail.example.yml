@@ -1,0 +1,11 @@
+---
+# Update these settings and explicitly enable email.
+send_report_email: false
+smtp_host: smtp.example.com
+smtp_port: 587
+smtp_secure: starttls
+smtp_from: ansible@example.com
+smtp_to:
+  - linux-support@example.com
+# smtp_username: ansible@example.com
+# smtp_password: "{{ vault_smtp_password }}"

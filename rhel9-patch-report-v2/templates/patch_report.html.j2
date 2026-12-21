@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHEL 9 | Patch report</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172c40;font:14px/1.5 Arial,Helvetica,sans-serif}
+.report{max-width:1500px;margin:24px auto;padding:0 22px}.banner{background:#142c46;color:#fff;padding:26px 30px;border-radius:8px 8px 0 0}
+h1{font-size:29px;margin:0 0 5px}h2{font-size:20px;margin:24px 0 8px}p{margin:8px 0}.muted{color:#52677c;font-size:12px}
+.banner .muted{color:#cfdfed}.content{background:white;padding:24px 30px;border:1px solid #d5dfe8}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0 22px}
+th{text-align:left;background:#e6edf5;color:#173653;padding:9px;border:1px solid #d4dfeb}td{padding:8px 9px;border:1px solid #dce4eb;vertical-align:top;overflow-wrap:anywhere}
+tbody tr:nth-child(even){background:#f6f8fa}.metrics td{width:25%;background:#f1f5f9;border:1px solid #d4dfeb;padding:15px}.metric{display:block;font-size:27px;font-weight:bold;color:#142c46}
+.good{color:#125b39;background:#e3f3e9;font-weight:bold}.warn{color:#873c00;background:#fff0d9;font-weight:bold}.neutral{color:#67798a;background:#f3f5f7}
+.center{text-align:center}.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.nowrap{white-space:nowrap}
+.alert{border-left:4px solid #b96a09;background:#fff3e2;padding:12px 15px;margin:12px 0}.ok{border-left:4px solid #287d51;background:#e9f5ee;padding:12px 15px;margin:12px 0}
+small{font-size:11px}.compact{font-size:12px}.scroll{overflow-x:auto}.legend{font-size:12px;color:#52677c}
+.bar{background:#dbe4ed;height:7px;min-width:74px;margin-top:5px;border-radius:4px}.fill{background:#2b8062;height:7px;border-radius:4px}
+a{color:#235f93}.badge{font-size:11px;font-weight:bold}.footer{margin-top:18px;border-top:1px solid #dce4eb;padding-top:12px}
+@media print{body{background:white}.report{margin:0;padding:0}.content{padding:12px}.banner{border-radius:0}tr{break-inside:avoid}thead{display:table-header-group}}
+</style>
+</head>
+<body>
+{% set r = patch_report %}
+<div class="report">
+<header class="banner">
+  <h1>RHEL 9 Patching Report</h1>
+  <div>Inventory: <strong>{{ target_group | default('rhel9') | e }}</strong></div>
+  <div class="muted">Generated {{ r.generated | e }} · DNF transaction history (UTC)<br>Window: {{ r.window.start | e }} to {{ r.window.end | e }} (end exclusive)</div>
+</header>
+<main class="content">
+<table class="metrics" aria-label="Report summary"><tr>
+  <td><span class="metric">{{ r.total_hosts }}</span>Selected hosts</td>
+  <td><span class="metric">{{ r.complete_hosts }}/{{ r.total_hosts }}</span>Hosts completely collected</td>
+  <td><span class="metric">{{ r.successful_transactions }}/{{ r.total_transactions }}</span>Successful transactions</td>
+  <td><span class="metric">{{ r.total_changes }}</span>Recorded package actions</td>
+</tr></table>
+{% if r.unavailable_hosts %}
+<div class="alert"><strong>{{ r.unavailable_hosts | length }} host(s) require review.</strong>
+  {{ r.unavailable_hosts | join(', ') | e }}. See host summary; these hosts cannot be treated as unpatched.</div>
+{% else %}
+<div class="ok"><strong>Complete collection.</strong> All selected hosts were collected successfully, including hosts with no recorded activity.</div>
+{% endif %}
+
+<p><strong>{{ r.active_hosts }}</strong> hosts with transactions · <strong>{{ r.no_activity_hosts }}</strong> hosts with no recorded activity · <strong>{{ r.total_packages }}</strong> unique package/architecture pairs.</p>
+<p class="muted">Scope: transactions starting within the UTC window. This is an activity report, not a vulnerability or current package compliance assessment.</p>
+<h2 id="packages">Package distribution</h2>
+<p class="muted">Grouped by exact version, architecture and action. Most widely recorded changes first. Events count repeated actions across transactions; coverage counts each host once. Coverage is against all selected hosts; an unknown result is never interpreted as no change.</p>
+{% if not r.packages %}
+<p>No package changes recorded for the selected window. Review the host summary for any collection problems.</p>
+{% else %}
+<div class="scroll"><table>
+<thead><tr><th>Package</th><th>Version / release</th><th>Arch</th><th>Action</th><th>Coverage</th><th>Events</th><th>Hosts with recorded action</th></tr></thead>
+<tbody>
+{% for p in r.packages %}
+<tr>
+<td><strong>{{ p.name | e }}</strong></td><td>{{ p.version | e }}</td><td>{{ p.arch | e }}</td><td>{{ p.action | e }}</td>
+<td class="num">{{ p.count }}/{{ r.total_hosts }} ({{ p.coverage }}%)<div class="bar"><div class="fill" style="width:{{ p.coverage }}%"></div></div></td>
+<td class="num">{{ p.events }}</td>
+<td>{% if p.label == 'ALL HOSTS' or p.label == 'ALL COMPLETE HOSTS' %}<span class="badge good">{{ p.label }}</span>{% else %}{{ p.label | e }}{% endif %}
+{% if p.unknown %}<div class="muted">Unknown: {{ p.unknown | join(', ') | e }}</div>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+{% if r.packages and r.total_hosts <= (matrix_max_hosts | default(15) | int) %}
+<h2 id="matrix">Package / host matrix</h2>
+<p class="legend"><span class="good">✓ Recorded</span> &nbsp; <span class="neutral">— No matching action</span> &nbsp; <span class="warn">? Unknown</span>. Host aliases keep the matrix narrow; see host summary for full names.</p>
+<div class="scroll"><table class="compact">
+<thead><tr><th>Package</th><th>Version / release</th><th>Arch</th><th>Action</th>{% for host in r.hosts %}<th class="center" title="{{ host | e }}">H{{ '%02d' | format(loop.index) }}</th>{% endfor %}<th>Total</th></tr></thead>
+<tbody>{% for p in r.packages %}
+<tr><td><strong>{{ p.name | e }}</strong></td><td>{{ p.version | e }}</td><td>{{ p.arch | e }}</td><td>{{ p.action | e }}</td>
+{% for state in p.matrix %}
+{% if state == 'yes' %}<td class="center good">✓</td>{% elif state == 'no' %}<td class="center neutral">—</td>{% else %}<td class="center warn">?</td>{% endif %}
+{% endfor %}
+<td class="num">{{ p.count }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+<h2 id="hosts">Host summary</h2>
+<div class="scroll"><table>
+<thead><tr><th>Ref</th><th>Inventory hostname</th><th>Transaction IDs</th><th>Successful / total</th><th>Actions</th><th>Status / detail</th></tr></thead>
+<tbody>
+{% for h in r.host_summary %}
+<tr><td class="nowrap">H{{ '%02d' | format(loop.index) }}</td><td><strong>{{ h.hostname | e }}</strong></td>
+<td>{{ h.transaction_ids | join(', ') | e }}</td><td class="num">{{ h.successful }}/{{ h.transactions }}</td><td class="num">{{ h.count }}</td>
+<td class="{{ 'good' if h.status == 'Success' else 'neutral' if h.status == 'No activity' else 'warn' }}">{{ h.status | e }}{% if h.detail %}<div><small>{{ h.detail | e }}</small></div>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+
+{% if r.transactions %}
+<h2 id="transactions">Transaction details</h2>
+<p class="muted">One row per transaction. Failed transactions are flagged; their package changes are not counted as confirmed.</p>
+<div class="scroll"><table>
+<thead><tr><th>Hostname</th><th>ID</th><th>Begin time (UTC)</th><th>Command recorded</th><th>Actions</th><th>Status / detail</th></tr></thead>
+<tbody>
+{% for t in r.transactions %}
+<tr><td>{{ t.hostname | e }}</td><td>{{ t.transaction | e }}</td><td>{{ t.date | e }}</td><td>{{ t.command | e }}</td><td class="num">{{ t.count }}</td>
+<td class="{{ 'good' if t.status == 'Success' else 'warn' }}">{{ t.status | e }}{% if t.detail %}<div><small>{{ t.detail | e }}</small></div>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}
+<p class="footer muted">Source: local DNF 4 history. Installs include newly installed kernel versions; old sides of upgrades/downgrades/reinstalls are excluded from action counts. History records actions at the time of the transaction and does not establish current installed state or reboot status.</p>
+</main>
+</div>
+</body>
+</html>

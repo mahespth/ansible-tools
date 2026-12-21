@@ -1,0 +1,36 @@
+---
+- name: Validate mail settings
+  ansible.builtin.assert:
+    that:
+      - smtp_host is defined
+      - smtp_from is defined
+      - smtp_to is defined
+      - smtp_to | length > 0
+
+- name: Email HTML report as an attachment
+  community.general.mail:
+    host: "{{ smtp_host }}"
+    port: "{{ smtp_port | default(25) }}"
+    secure: "{{ smtp_secure | default('starttls') }}"
+    username: "{{ smtp_username | default(omit) }}"
+    password: "{{ smtp_password | default(omit) }}"
+    from: "{{ smtp_from }}"
+    to: "{{ smtp_to }}"
+    subject: >-
+      RHEL 9 patch report | {{ target_group | default('rhel9') }} |
+      {{ patch_report.complete_hosts }}/{{ patch_report.total_hosts }} complete
+    body: |
+      Please find the attached DNF transaction report.
+
+      Hosts selected: {{ patch_report.total_hosts }}
+      Hosts completely collected: {{ patch_report.complete_hosts }}
+      Successful transactions: {{ patch_report.successful_transactions }}/{{ patch_report.total_transactions }}
+      Hosts with no activity: {{ patch_report.no_activity_hosts }}
+      Window (UTC): {{ patch_report.window.start }} to {{ patch_report.window.end }}
+      Unique package/architecture pairs: {{ patch_report.total_packages }}
+      Recorded package actions: {{ patch_report.total_changes }}
+
+      Refer to the host summary for missing or incomplete data.
+    attach:
+      - "{{ report_dir }}/{{ report_filename }}"
+  no_log: true
